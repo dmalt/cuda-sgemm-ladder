@@ -1,5 +1,3 @@
-#pragma once
-
 #include "common.cuh"
 #include "runner.cuh"
 #include <cmath>
