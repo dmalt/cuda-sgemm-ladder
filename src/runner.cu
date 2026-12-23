@@ -124,7 +124,6 @@ void run_k3_coalesce(int M, int N, int K, float alpha, float *A, float *B,
 
 void run_k4_coalesce_gridswap(int M, int N, int K, float alpha, float *A,
                               float *B, float beta, float *C) {
-  // N and M are swapped on purpose
   dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
   dim3 blockDim(32, 32);
   k4_coalesce_gridswap<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);

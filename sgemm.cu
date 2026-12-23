@@ -237,9 +237,6 @@ int main(int argc, char **argv) {
 
   printf("Running kernel %d on device %d.\n", cfg.kernel_num, deviceIdx);
 
-  // print some device info
-  // CudaDeviceInfo();
-
   cublasHandle_t handle;
   if (cublasCreate(&handle)) {
     std::cerr << "Create cublas handle error." << std::endl;
