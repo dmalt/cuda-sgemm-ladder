@@ -1,4 +1,5 @@
 #include "common.cuh"
+#include "kernels.cuh"
 #include "runner.cuh"
 #include <cmath>
 #include <cstdint>
@@ -7,7 +8,7 @@
 #include <iomanip>
 #include <stdexcept>
 
-void cudaCheck(cudaError_t error, const char *file, int line) {
+void cuda_check(cudaError_t error, const char *file, int line) {
   if (error != cudaSuccess) {
     printf("[CUDA ERROR] at file %s:%d:\n%s\n", file, line,
            cudaGetErrorString(error));
@@ -15,7 +16,7 @@ void cudaCheck(cudaError_t error, const char *file, int line) {
   }
 };
 
-void CudaDeviceInfo() {
+void cuda_device_info() {
   int deviceId;
 
   cudaGetDevice(&deviceId);
@@ -90,7 +91,7 @@ bool verify_matrix(float *matRef, float *matOut, int N) {
   return true;
 }
 
-void runCublasFP32(cublasHandle_t handle, int M, int N, int K, float alpha,
+void run_cublas_fp32(cublasHandle_t handle, int M, int N, int K, float alpha,
                    float *A, float *B, float beta, float *C) {
   // cuBLAS uses column-major order. So we change the order of our row-major A &
   // B, since (B^T*A^T)^T = (A*B)
@@ -100,12 +101,21 @@ void runCublasFP32(cublasHandle_t handle, int M, int N, int K, float alpha,
                CUBLAS_GEMM_DEFAULT_TENSOR_OP);
 }
 
+void run_k1_naive(int M, int N, int K, float alpha, float *A, float *B,
+                           float beta, float *C) {
+  dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
+  dim3 blockDim(32, 32);
+  k1_naive<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+}
+
 void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
                 float *B, float beta, float *C, cublasHandle_t handle) {
   switch (kernel_num) {
   case 0:
-    runCublasFP32(handle, M, N, K, alpha, A, B, beta, C);
+    run_cublas_fp32(handle, M, N, K, alpha, A, B, beta, C);
     break;
+  case 1:
+    run_k1_naive(M, N, K, alpha, A, B, beta, C);
   default:
     throw std::invalid_argument("Unknown kernel number");
   }

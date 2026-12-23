@@ -8,9 +8,9 @@
 #include <time.h>
 #include <unistd.h>
 
-void cudaCheck(cudaError_t error, const char *file,
+void cuda_check(cudaError_t error, const char *file,
                int line); // CUDA error check
-void CudaDeviceInfo();    // print CUDA information
+void cuda_device_info();    // print CUDA information
 
 void randomize_matrix(float *mat, int N);
 void print_matrix(const float *A, int M, int N, std::ofstream &fs);

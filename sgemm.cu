@@ -7,7 +7,7 @@
 #include <runner.cuh>
 #include <vector>
 
-#define cudaCheck(err) (cudaCheck(err, __FILE__, __LINE__))
+#define cuda_check(err) (cuda_check(err, __FILE__, __LINE__))
 
 const std::string errLogFile = "matrixValidationFailure.txt";
 const int MAX_KERNEL = 50;
@@ -56,19 +56,19 @@ struct MatricesDevice {
 
 MatricesDevice to_device(const MatricesHost &mh, int max_size) {
   MatricesDevice md;
-  cudaCheck(cudaMalloc((void **)&md.dA, sizeof(float) * max_size * max_size));
-  cudaCheck(cudaMalloc((void **)&md.dB, sizeof(float) * max_size * max_size));
-  cudaCheck(cudaMalloc((void **)&md.dC, sizeof(float) * max_size * max_size));
-  cudaCheck(
+  cuda_check(cudaMalloc((void **)&md.dA, sizeof(float) * max_size * max_size));
+  cuda_check(cudaMalloc((void **)&md.dB, sizeof(float) * max_size * max_size));
+  cuda_check(cudaMalloc((void **)&md.dC, sizeof(float) * max_size * max_size));
+  cuda_check(
       cudaMalloc((void **)&md.dC_ref, sizeof(float) * max_size * max_size));
 
-  cudaCheck(cudaMemcpy(md.dA, mh.A, sizeof(float) * max_size * max_size,
+  cuda_check(cudaMemcpy(md.dA, mh.A, sizeof(float) * max_size * max_size,
                        cudaMemcpyHostToDevice));
-  cudaCheck(cudaMemcpy(md.dB, mh.B, sizeof(float) * max_size * max_size,
+  cuda_check(cudaMemcpy(md.dB, mh.B, sizeof(float) * max_size * max_size,
                        cudaMemcpyHostToDevice));
-  cudaCheck(cudaMemcpy(md.dC, mh.C, sizeof(float) * max_size * max_size,
+  cuda_check(cudaMemcpy(md.dC, mh.C, sizeof(float) * max_size * max_size,
                        cudaMemcpyHostToDevice));
-  cudaCheck(cudaMemcpy(md.dC_ref, mh.C, sizeof(float) * max_size * max_size,
+  cuda_check(cudaMemcpy(md.dC_ref, mh.C, sizeof(float) * max_size * max_size,
                        cudaMemcpyHostToDevice));
   return md;
 }
@@ -88,8 +88,8 @@ void check_correct(int m, int n, int k, float alpha, float beta,
   run_kernel(0, m, n, k, alpha, md.dA, md.dB, beta, md.dC_ref, handle);
   // Executes the kernel, modifies the result matrix
   run_kernel(kernel_num, m, n, k, alpha, md.dA, md.dB, beta, md.dC, handle);
-  cudaCheck(cudaDeviceSynchronize());
-  cudaCheck(cudaGetLastError()); // Check for async errors during kernel run
+  cuda_check(cudaDeviceSynchronize());
+  cuda_check(cudaGetLastError()); // Check for async errors during kernel run
   cudaMemcpy(mh.C, md.dC, sizeof(float) * m * n, cudaMemcpyDeviceToHost);
   cudaMemcpy(mh.C_ref, md.dC_ref, sizeof(float) * m * n,
              cudaMemcpyDeviceToHost);
@@ -148,7 +148,7 @@ void benchmark(int m, int n, int k, float alpha, float beta, MatricesDevice &md,
   fflush(stdout);
   // make dC and dC_ref equal again (we modified dC while calling our kernel
   // for benchmarking)
-  cudaCheck(cudaMemcpy(md.dC, md.dC_ref, sizeof(float) * m * n,
+  cuda_check(cudaMemcpy(md.dC, md.dC_ref, sizeof(float) * m * n,
                        cudaMemcpyDeviceToDevice));
 }
 
@@ -192,7 +192,7 @@ Config parse_args(int argc, char **argv) {
   }
 
   if (argc == 2 && std::string(argv[1]) == "--info") {
-    CudaDeviceInfo();
+    cuda_device_info();
     exit(EXIT_SUCCESS);
   } 
 
@@ -233,7 +233,7 @@ int main(int argc, char **argv) {
   if (getenv("DEVICE") != NULL) {
     deviceIdx = atoi(getenv("DEVICE"));
   }
-  cudaCheck(cudaSetDevice(deviceIdx));
+  cuda_check(cudaSetDevice(deviceIdx));
 
   printf("Running kernel %d on device %d.\n", cfg.kernel_num, deviceIdx);
 
@@ -268,8 +268,8 @@ int main(int argc, char **argv) {
     } else if (cfg.mode == Mode::Run) {
       run_kernel(cfg.kernel_num, m, n, k, alpha, md.dA, md.dB, beta, md.dC,
                  handle);
-      cudaCheck(cudaDeviceSynchronize());
-      cudaCheck(cudaGetLastError());
+      cuda_check(cudaDeviceSynchronize());
+      cuda_check(cudaGetLastError());
     }
   }
 
