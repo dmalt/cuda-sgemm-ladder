@@ -1,10 +1,11 @@
 #pragma once
+
+#include <common.cuh>
 #include <cuda_runtime.h>
 
 template <const uint BLOCKSIZE>
-__global__ void k2_coalesce(int M, int N, int K, float alpha,
-                                     const float *A, const float *B, float beta,
-                                     float *C) {
+__global__ void k2_coalesce(int M, int N, int K, float alpha, const float *A,
+                            const float *B, float beta, float *C) {
   // Let's say that C is 9 x 9 matrix and the block size is 3x3.
   // The following mapping would translate to the following dispatch order
   // of computation of the elements of C:
@@ -27,4 +28,11 @@ __global__ void k2_coalesce(int M, int N, int K, float alpha,
     }
     C[iRow * N + iCol] = alpha * acc + beta * C[iRow * N + iCol];
   }
+}
+
+void run_k2(int M, int N, int K, float alpha, float *A, float *B, float beta,
+            float *C) {
+  dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
+  dim3 blockDim(32 * 32);
+  k2_coalesce<32><<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }

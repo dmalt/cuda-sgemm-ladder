@@ -101,35 +101,6 @@ void run_cublas_fp32(cublasHandle_t handle, int M, int N, int K, float alpha,
                CUBLAS_GEMM_DEFAULT_TENSOR_OP);
 }
 
-void run_k1_naive(int M, int N, int K, float alpha, float *A, float *B,
-                  float beta, float *C) {
-  dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
-  dim3 blockDim(32, 32);
-  k1_naive<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-}
-
-void run_k2_coalesce(int M, int N, int K, float alpha, float *A, float *B,
-                     float beta, float *C) {
-  dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
-  dim3 blockDim(32 * 32);
-  k2_coalesce<32><<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-}
-
-void run_k2a_coalesce_indswap(int M, int N, int K, float alpha, float *A,
-                             float *B, float beta, float *C) {
-  // N and M are swapped on purpose
-  dim3 gridDim(ceil_div(N, 32), ceil_div(M, 32));
-  dim3 blockDim(32, 32);
-  k2a_coalesce_indswap<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-}
-
-
-void run_k2b_coalesce_gridswap(int M, int N, int K, float alpha, float *A,
-                              float *B, float beta, float *C) {
-  dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
-  dim3 blockDim(32, 32);
-  k2b_coalesce_gridswap<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-}
 
 void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
                 float *B, float beta, float *C, cublasHandle_t handle) {
@@ -138,16 +109,16 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
     run_cublas_fp32(handle, M, N, K, alpha, A, B, beta, C);
     break;
   case 1:
-    run_k1_naive(M, N, K, alpha, A, B, beta, C);
+    run_k1(M, N, K, alpha, A, B, beta, C);
     break;
   case 2:
-    run_k2_coalesce(M, N, K, alpha, A, B, beta, C);
+    run_k2(M, N, K, alpha, A, B, beta, C);
     break;
   case 21:
-    run_k2a_coalesce_indswap(M, N, K, alpha, A, B, beta, C);
+    run_k2a(M, N, K, alpha, A, B, beta, C);
     break;
   case 22:
-    run_k2b_coalesce_gridswap(M, N, K, alpha, A, B, beta, C);
+    run_k2b(M, N, K, alpha, A, B, beta, C);
     break;
   default:
     throw std::invalid_argument("Unknown kernel number");
