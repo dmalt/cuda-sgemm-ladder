@@ -1,7 +1,7 @@
 #pragma once
 #include <cuda_runtime.h>
 
-__global__ void k4_coalesce_gridswap(int M, int N, int K, float alpha,
+__global__ void k2b_coalesce_gridswap(int M, int N, int K, float alpha,
                                               const float *A, const float *B,
                                               float beta, float *C) {
   // Dispatch order is the same as for sgemm_coalesce_dmalt

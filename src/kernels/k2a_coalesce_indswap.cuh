@@ -1,7 +1,7 @@
 #pragma once
 #include <cuda_runtime.h>
 
-__global__ void k2_coalesce_indswap(int M, int N, int K, float alpha,
+__global__ void k2a_coalesce_indswap(int M, int N, int K, float alpha,
                                              const float *A, const float *B,
                                              float beta, float *C) {
   // Let's say C is 9 x 9 matrix and the block size is 3x3. cCol and cRow

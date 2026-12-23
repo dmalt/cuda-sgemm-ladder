@@ -2,7 +2,7 @@
 #include <cuda_runtime.h>
 
 template <const uint BLOCKSIZE>
-__global__ void k3_coalesce(int M, int N, int K, float alpha,
+__global__ void k2_coalesce(int M, int N, int K, float alpha,
                                      const float *A, const float *B, float beta,
                                      float *C) {
   // Let's say that C is 9 x 9 matrix and the block size is 3x3.

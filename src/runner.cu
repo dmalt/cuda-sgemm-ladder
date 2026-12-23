@@ -108,25 +108,27 @@ void run_k1_naive(int M, int N, int K, float alpha, float *A, float *B,
   k1_naive<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
-void run_k2_coalesce_indswap(int M, int N, int K, float alpha, float *A,
-                             float *B, float beta, float *C) {
-  dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
-  dim3 blockDim(32, 32);
-  k2_coalesce_indswap<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-}
-
-void run_k3_coalesce(int M, int N, int K, float alpha, float *A, float *B,
+void run_k2_coalesce(int M, int N, int K, float alpha, float *A, float *B,
                      float beta, float *C) {
   dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
   dim3 blockDim(32 * 32);
-  k3_coalesce<32><<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+  k2_coalesce<32><<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
-void run_k4_coalesce_gridswap(int M, int N, int K, float alpha, float *A,
+void run_k2a_coalesce_indswap(int M, int N, int K, float alpha, float *A,
+                             float *B, float beta, float *C) {
+  // N and M are swapped on purpose
+  dim3 gridDim(ceil_div(N, 32), ceil_div(M, 32));
+  dim3 blockDim(32, 32);
+  k2a_coalesce_indswap<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+}
+
+
+void run_k2b_coalesce_gridswap(int M, int N, int K, float alpha, float *A,
                               float *B, float beta, float *C) {
   dim3 gridDim(ceil_div(M, 32), ceil_div(N, 32));
   dim3 blockDim(32, 32);
-  k4_coalesce_gridswap<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+  k2b_coalesce_gridswap<<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
 
 void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
@@ -139,13 +141,13 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
     run_k1_naive(M, N, K, alpha, A, B, beta, C);
     break;
   case 2:
-    run_k2_coalesce_indswap(M, N, K, alpha, A, B, beta, C);
+    run_k2_coalesce(M, N, K, alpha, A, B, beta, C);
     break;
-  case 3:
-    run_k3_coalesce(M, N, K, alpha, A, B, beta, C);
+  case 21:
+    run_k2a_coalesce_indswap(M, N, K, alpha, A, B, beta, C);
     break;
-  case 4:
-    run_k4_coalesce_gridswap(M, N, K, alpha, A, B, beta, C);
+  case 22:
+    run_k2b_coalesce_gridswap(M, N, K, alpha, A, B, beta, C);
     break;
   default:
     throw std::invalid_argument("Unknown kernel number");
