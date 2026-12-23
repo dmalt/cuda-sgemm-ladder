@@ -6,7 +6,6 @@
 #include <optional>
 #include <runner.cuh>
 #include <vector>
-#include <cstdlib>
 
 #define cudaCheck(err) (cudaCheck(err, __FILE__, __LINE__))
 
@@ -141,7 +140,7 @@ void benchmark(int m, int n, int k, float alpha, float beta, MatricesDevice &md,
   cudaEventElapsedTime(&elapsed_time, beg, end);
   elapsed_time /= 1000.; // Convert to seconds
 
-  long flops = 2L * m * n * k;  // convert to long first to avoid overflow
+  long flops = 2L * m * n * k; // convert to long first to avoid overflow
   printf("Average elapsed time: (%7.6f) s, performance: (%7.1f) GFLOPS. size: "
          "(%d).\n",
          elapsed_time / repeat_times,
@@ -175,21 +174,28 @@ std::optional<Mode> from_str(const std::string &s) {
   }
   return std::nullopt;
 }
-[[noreturn]] void usage(const char *prog) {
+void usage(const char *prog) {
   std::cerr
       << "Usage: " << prog << " KERNEL_NUM [--run|--check|--bench] [--reps N]\n"
       << "  KERNEL_NUM  0-" << MAX_KERNEL << " (0 = cuBLAS)\n"
       << "  --run       one launch, no check (default)\n"
       << "  --check     compare against cuBLAS\n"
       << "  --bench     time --reps launches after a warm-up (default 50)\n";
-  exit(EXIT_FAILURE);
 }
+
 Config parse_args(int argc, char **argv) {
   if (argc < 2) {
     std::cerr << "Please select a kernel (range 0 - " << MAX_KERNEL
               << ", 0 for NVIDIA cuBLAS)" << std::endl;
     usage(argv[0]);
+    exit(EXIT_FAILURE);
   }
+
+  if (argc == 2 && std::string(argv[1]) == "--info") {
+    CudaDeviceInfo();
+    exit(EXIT_SUCCESS);
+  } 
+
 
   Config cfg;
   try {
@@ -197,6 +203,7 @@ Config parse_args(int argc, char **argv) {
   } catch (const std::exception &) {
     std::cout << "Bad argument: " << argv[1] << std::endl;
     usage(argv[0]);
+    exit(EXIT_FAILURE);
   }
 
   if (cfg.kernel_num < 0 || cfg.kernel_num > MAX_KERNEL) {

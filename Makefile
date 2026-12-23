@@ -1,4 +1,4 @@
-.PHONY: all build debug check clean profile bench rsession rclone rsetup rprofile rcheck rshowcommit
+.PHONY: all build debug check clean profile bench rsession rclone rsetup rprofile rcheck rshowcommit info rinfo
 
 CMAKE := cmake
 
@@ -30,6 +30,8 @@ debug:
 
 check: build
 	@$(BUILD_DIR)/sgemm $(KERNEL) --check
+info: build
+	@$(BUILD_DIR)/sgemm --info
 
 clean:
 	@rm -rf $(BUILD_DIR)
@@ -61,4 +63,5 @@ rcheck: rshowcommit
 	@$(SSH) 'cd $(RDIR) && make check KERNEL=$(KERNEL)'
 rshowcommit:
 	@$(SSH) 'cd $(RDIR) && echo Current commit: `git log -1 --oneline`'
-
+rinfo:
+	@$(SSH) 'cd $(RDIR) && make info'
