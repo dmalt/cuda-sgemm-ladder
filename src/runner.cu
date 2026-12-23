@@ -116,6 +116,7 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
     break;
   case 1:
     run_k1_naive(M, N, K, alpha, A, B, beta, C);
+    break;
   default:
     throw std::invalid_argument("Unknown kernel number");
   }
