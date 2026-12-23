@@ -14,6 +14,8 @@ void CudaDeviceInfo();    // print CUDA information
 
 void randomize_matrix(float *mat, int N);
 void print_matrix(const float *A, int M, int N, std::ofstream &fs);
+bool verify_matrix(float *mat1, float *mat2, int N);
+
 
 void run_kernel(int kernel_num, int m, int n, int k, float alpha, float *A,
                 float *B, float beta, float *C, cublasHandle_t handle);
