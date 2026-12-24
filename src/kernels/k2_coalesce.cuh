@@ -6,9 +6,8 @@
 template <const uint BLOCKSIZE>
 __global__ void k2_coalesce(int M, int N, int K, float alpha, const float *A,
                             const float *B, float beta, float *C) {
-  // Let's say that C is 9 x 9 matrix and the block size is 3x3.
-  // The following mapping would translate to the following dispatch order
-  // of computation of the elements of C:
+  // Let's say C is 9 x 9 matrix and the block size is 3x3. tCol and tRow
+  // mapping translates into the following dispatch order for the elements of C:
   // 01 02 03 28 29 30 55 56 57
   // 04 05 06 31 32 33 58 59 60
   // 07 08 09 34 35 36 61 62 63
@@ -18,15 +17,15 @@ __global__ void k2_coalesce(int M, int N, int K, float alpha, const float *A,
   // 19 20 21 46 47 48 73 74 75
   // 22 23 24 49 50 51 76 77 78
   // 25 26 27 52 53 54 79 80 81
-  const uint iRow = blockIdx.x * BLOCKSIZE + (threadIdx.x / BLOCKSIZE);
-  const uint iCol = blockIdx.y * BLOCKSIZE + (threadIdx.x % BLOCKSIZE);
+  const uint tRow = blockIdx.x * BLOCKSIZE + (threadIdx.x / BLOCKSIZE);
+  const uint tCol = blockIdx.y * BLOCKSIZE + (threadIdx.x % BLOCKSIZE);
 
-  if (iRow < M && iCol < N) {
+  if (tRow < M && tCol < N) {
     float acc = 0.0;
-    for (int i = 0; i < K; i++) {
-      acc += A[iRow * K + i] * B[i * N + iCol];
+    for (int iDot = 0; iDot < K; iDot++) {
+      acc += A[tRow * K + iDot] * B[iDot * N + tCol];
     }
-    C[iRow * N + iCol] = alpha * acc + beta * C[iRow * N + iCol];
+    C[tRow * N + tCol] = alpha * acc + beta * C[tRow * N + tCol];
   }
 }
 

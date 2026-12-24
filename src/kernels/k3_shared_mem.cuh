@@ -12,8 +12,8 @@ __global__ void k3_shared_mem(int M, int N, int K, float alpha, const float *A,
   const uint bkRow = blockIdx.x;
   const uint bkCol = blockIdx.y;
 
-  const uint tCol = threadIdx.x % BLOCKSIZE; // thread column
-  const uint tRow = threadIdx.x / BLOCKSIZE; // thread row
+  const uint tCol = threadIdx.x % BLOCKSIZE;
+  const uint tRow = threadIdx.x / BLOCKSIZE;
 
   A += bkRow * BLOCKSIZE * K;
   B += bkCol * BLOCKSIZE;
@@ -28,8 +28,8 @@ __global__ void k3_shared_mem(int M, int N, int K, float alpha, const float *A,
     A += BLOCKSIZE;
     B += BLOCKSIZE * N;
 
-    for (int i = 0; i < BLOCKSIZE; i++) {
-      acc += As[tRow * BLOCKSIZE + i] * Bs[i * BLOCKSIZE + tCol];
+    for (int iDot = 0; iDot < BLOCKSIZE; iDot++) {
+      acc += As[tRow * BLOCKSIZE + iDot] * Bs[iDot * BLOCKSIZE + tCol];
     }
     __syncthreads();
   }

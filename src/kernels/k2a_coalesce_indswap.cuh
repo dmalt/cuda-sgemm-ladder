@@ -6,7 +6,7 @@
 __global__ void k2a_coalesce_indswap(int M, int N, int K, float alpha,
                                      const float *A, const float *B, float beta,
                                      float *C) {
-  // Let's say C is 9 x 9 matrix and the block size is 3x3. cCol and cRow
+  // Let's say C is 9 x 9 matrix and the block size is 3x3. tCol and tRow
   // mapping translates into the following dispatch order for the elements of C:
   // 01 02 03 10 11 12 19 20 21
   // 04 05 06 13 14 15 22 23 24
@@ -17,15 +17,15 @@ __global__ void k2a_coalesce_indswap(int M, int N, int K, float alpha,
   // 55 56 57 64 65 66 73 74 75
   // 58 59 60 67 68 69 76 77 78
   // 61 62 63 70 71 72 79 80 81
-  const uint cCol = blockIdx.x * blockDim.x + threadIdx.x;
-  const uint cRow = blockIdx.y * blockDim.y + threadIdx.y;
+  const uint tCol = blockIdx.x * blockDim.x + threadIdx.x;
+  const uint tRow = blockIdx.y * blockDim.y + threadIdx.y;
 
-  if (cRow < M && cCol < N) {
+  if (tRow < M && tCol < N) {
     float acc = 0.0;
-    for (int i = 0; i < K; i++) {
-      acc += A[cRow * K + i] * B[i * N + cCol];
+    for (int iDot = 0; iDot < K; iDot++) {
+      acc += A[tRow * K + iDot] * B[iDot * N + tCol];
     }
-    C[cRow * N + cCol] = alpha * acc + beta * C[cRow * N + cCol];
+    C[tRow * N + tCol] = alpha * acc + beta * C[tRow * N + tCol];
   }
 }
 

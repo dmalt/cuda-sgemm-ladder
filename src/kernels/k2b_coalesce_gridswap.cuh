@@ -7,15 +7,15 @@ __global__ void k2b_coalesce_gridswap(int M, int N, int K, float alpha,
                                       const float *A, const float *B,
                                       float beta, float *C) {
   // Dispatch order is the same as for k2_coalesce
-  const uint cCol = blockIdx.y * blockDim.x + threadIdx.x;
-  const uint cRow = blockIdx.x * blockDim.y + threadIdx.y;
+  const uint tCol = blockIdx.y * blockDim.x + threadIdx.x;
+  const uint tRow = blockIdx.x * blockDim.y + threadIdx.y;
 
-  if (cRow < M && cCol < N) {
+  if (tRow < M && tCol < N) {
     float acc = 0.0;
-    for (int i = 0; i < K; i++) {
-      acc += A[cRow * K + i] * B[i * N + cCol];
+    for (int iDot = 0; iDot < K; iDot++) {
+      acc += A[tRow * K + iDot] * B[iDot * N + tCol];
     }
-    C[cRow * N + cCol] = alpha * acc + beta * C[cRow * N + cCol];
+    C[tRow * N + tCol] = alpha * acc + beta * C[tRow * N + tCol];
   }
 }
 
