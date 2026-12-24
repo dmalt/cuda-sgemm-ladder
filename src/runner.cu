@@ -129,6 +129,15 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
   case 32:
     run_k3b(M, N, K, alpha, A, B, beta, C);
     break;
+  case 33:
+    run_k3c<43>(M, N, K, alpha, A, B, beta, C);
+    break;
+  case 34:
+    run_k3c<46>(M, N, K, alpha, A, B, beta, C);
+    break;
+  case 35:
+    run_k3c<48>(M, N, K, alpha, A, B, beta, C);
+    break;
   case 4:
     run_k4(M, N, K, alpha, A, B, beta, C);
     break;
