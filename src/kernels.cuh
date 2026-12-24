@@ -5,3 +5,4 @@
 #include "kernels/k2a_coalesce_indswap.cuh"
 #include "kernels/k2b_coalesce_gridswap.cuh"
 #include "kernels/k3_shared_mem.cuh"
+#include "kernels/k4_1d_blocktiling.cuh"
