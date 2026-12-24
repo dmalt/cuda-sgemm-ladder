@@ -5,15 +5,15 @@
 
 __global__ void k1_naive(int M, int N, int K, float alpha, const float *A,
                          const float *B, float beta, float *C) {
-  const uint x = blockIdx.x * blockDim.x + threadIdx.x; // row number
-  const uint y = blockIdx.y * blockDim.y + threadIdx.y; // col number
+  const uint tRow = blockIdx.x * blockDim.x + threadIdx.x; // row number
+  const uint tCol = blockIdx.y * blockDim.y + threadIdx.y; // col number
 
-  if (x < M && y < N) {
+  if (tRow < M && tCol < N) {
     float acc = 0.0;
-    for (int i = 0; i < K; i++) {
-      acc += A[x * K + i] * B[i * N + y];
+    for (int iDot = 0; iDot < K; iDot++) {
+      acc += A[tRow * K + iDot] * B[iDot * N + tCol];
     }
-    C[x * N + y] = alpha * acc + beta * C[x * N + y];
+    C[tRow * N + tCol] = alpha * acc + beta * C[tRow * N + tCol];
   }
 }
 
