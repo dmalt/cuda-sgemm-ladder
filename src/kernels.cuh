@@ -7,3 +7,4 @@
 #include "kernels/k3_shared_mem.cuh"
 #include "kernels/k4_1d_blocktiling.cuh"
 #include "kernels/k5_2d_blocktiling.cuh"
+#include "kernels/k6_vectorize.cuh"

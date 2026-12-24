@@ -129,6 +129,9 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
   case 5:
     run_k5(M, N, K, alpha, A, B, beta, C);
     break;
+  case 6:
+    run_k6(M, N, K, alpha, A, B, beta, C);
+    break;
   default:
     throw std::invalid_argument("Unknown kernel number");
   }
