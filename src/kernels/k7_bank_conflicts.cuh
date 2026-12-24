@@ -85,21 +85,10 @@ void run_k7(int M, int N, int K, float alpha, float *A, float *B, float beta,
   const uint BK = 8;
   const uint TM = 8;
   const uint TN = 8;
-  if (M >= 128 and N >= 128) {
-    const uint BM = 128;
-    const uint BN = 128;
-    dim3 gridDim(ceil_div(N, BN), ceil_div(M, BM));
-    dim3 blockDim((BM * BN) / (TM * TN));
-    k7_bank_conflicts<BM, BN, BK, TM, TN>
-        <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-  } else {
-    // this is a hacky solution to the underlying problem
-    // of not having proper bounds checking in the kernel
-    const uint BM = 64;
-    const uint BN = 64;
-    dim3 gridDim(ceil_div(N, BN), ceil_div(M, BM));
-    dim3 blockDim((BM * BN) / (TM * TN));
-    k7_bank_conflicts<BM, BN, BK, TM, TN>
-        <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
-  }
+  const uint BM = 128;
+  const uint BN = 128;
+  dim3 gridDim(ceil_div(N, BN), ceil_div(M, BM));
+  dim3 blockDim((BM * BN) / (TM * TN));
+  k7_bank_conflicts<BM, BN, BK, TM, TN>
+      <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
