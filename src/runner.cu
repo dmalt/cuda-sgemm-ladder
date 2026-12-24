@@ -123,6 +123,12 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
   case 3:
     run_k3(M, N, K, alpha, A, B, beta, C);
     break;
+  case 31:
+    run_k3a(M, N, K, alpha, A, B, beta, C);
+    break;
+  case 32:
+    run_k3b(M, N, K, alpha, A, B, beta, C);
+    break;
   case 4:
     run_k4(M, N, K, alpha, A, B, beta, C);
     break;
