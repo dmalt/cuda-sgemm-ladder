@@ -9,11 +9,13 @@ SESSION := sgemm
 # keep ssh connection alive for the fast reconnects
 SSH := ssh -o ProxyCommand='colab ssh --proxy-mode -s $(SESSION)' \
 	   -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-	   -o ControlMaster=auto -o ControlPath=/tmp/ssh-colab-$(SESSION) -o ControlPersist=10m \
+	   -o ControlMaster=auto -o ControlPath=/tmp/ssh-colab-$(SESSION) \
+	   -o ControlPersist=10m \
 	   root@colab
 GPU := T4
 RDIR := /content/sgemm
 REPO_URL := https://github.com/dmalt/cuda-sgemm-ladder.git
+HAS_GPU := colab sessions | grep -q '^\[$(SESSION)\].*Hardware: $(GPU)'
 
 all: build
 
@@ -49,8 +51,18 @@ bench: build
 
 # REMOTE COMMANDS FOR RUNNING ON GOOGLE COLAB. REQUIRE THE COLAB CLI
 rsession:
-	@colab sessions | grep -q '$(SESSION)' || colab new -s $(SESSION) --gpu $(GPU)
-	@$(SSH) "grep -q cuda/bin ~/.bashrc || sed -i '1i export PATH=/usr/local/cuda/bin:\$$PATH' ~/.bashrc"
+	@$(SSH) true 2>/dev/null || { \
+		  echo "No live session, starting a new one"; \
+		  $(SSH) -O exit 2>/dev/null; \
+		  colab stop -s $(SESSION) 2>/dev/null; \
+		  colab new -s $(SESSION) --gpu $(GPU); \
+	}
+	@$(HAS_GPU) || { \
+		  echo "Colab didn't give us a $(GPU). Try again later."; \
+		  colab stop -s $(SESSION); \
+		  exit 1; \
+	}
+	@$(SSH) "grep -q cuda/bin ~/.bashrc || sed -i '2i export PATH=/usr/local/cuda/bin:\$$PATH' ~/.bashrc"
 rclone:
 	@$(SSH) "rm -rf $(RDIR) && git clone $(REPO_URL) $(RDIR)"
 rsetup: rsession rclone
@@ -65,3 +77,7 @@ rshowcommit:
 	@$(SSH) 'cd $(RDIR) && echo Current commit: `git log -1 --oneline`'
 rinfo:
 	@$(SSH) 'cd $(RDIR) && make info'
+rstop:
+	@colab stop -s $(SESSION)
+rstatus:
+	@colab sessions | grep '$(SESSION)' || echo "No live session"
