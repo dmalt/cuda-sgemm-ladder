@@ -12,3 +12,4 @@
 #include "kernels/k5_2d_blocktiling.cuh"
 #include "kernels/k6_vectorize.cuh"
 #include "kernels/k7_bank_conflicts.cuh"
+#include "kernels/k8_warptiling.cuh"
