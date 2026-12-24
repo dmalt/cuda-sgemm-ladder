@@ -7,15 +7,14 @@ BENCHMARK_DIR := benchmark_results
 
 SESSION := sgemm
 # keep ssh connection alive for the fast reconnects
-SSH := ssh -o ProxyCommand='colab ssh --proxy-mode -s $(SESSION)' \
+GPU := T4
+SSH := ssh -o ProxyCommand='colab ssh --proxy-mode -s $(SESSION) --gpu $(GPU)' \
 	   -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
 	   -o ControlMaster=auto -o ControlPath=/tmp/ssh-colab-$(SESSION) \
 	   -o ControlPersist=10m \
 	   root@colab
-GPU := T4
 RDIR := /content/sgemm
 REPO_URL := https://github.com/dmalt/cuda-sgemm-ladder.git
-HAS_GPU := colab sessions | grep -q '^\[$(SESSION)\].*Hardware: $(GPU)'
 
 all: build
 
@@ -57,11 +56,6 @@ rsession:
 		  colab stop -s $(SESSION) 2>/dev/null; \
 		  colab new -s $(SESSION) --gpu $(GPU); \
 	}
-	@$(HAS_GPU) || { \
-		  echo "Colab didn't give us a $(GPU). Try again later."; \
-		  colab stop -s $(SESSION); \
-		  exit 1; \
-	}
 	@$(SSH) "grep -q cuda/bin ~/.bashrc || sed -i '2i export PATH=/usr/local/cuda/bin:\$$PATH' ~/.bashrc"
 rclone:
 	@$(SSH) "rm -rf $(RDIR) && git clone $(REPO_URL) $(RDIR)"
@@ -78,6 +72,7 @@ rshowcommit:
 rinfo:
 	@$(SSH) 'cd $(RDIR) && make info'
 rstop:
+	@$(SSH) -O exit 2>/dev/null || true
 	@colab stop -s $(SESSION)
 rstatus:
 	@colab sessions | grep '$(SESSION)' || echo "No live session"
