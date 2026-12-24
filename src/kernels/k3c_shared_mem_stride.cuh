@@ -10,6 +10,7 @@ template <const uint BLOCKSIZE, const uint STRIDE>
 __global__ void k3c_shared_mem_stride(int M, int N, int K, float alpha,
                                       const float *A, const float *B,
                                       float beta, float *C) {
+  static_assert(STRIDE >= BLOCKSIZE, "rows of As would overlap");
 
   __shared__ float As[BLOCKSIZE * STRIDE];
   __shared__ float Bs[BLOCKSIZE * BLOCKSIZE];

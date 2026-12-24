@@ -8,6 +8,15 @@ template <const uint BM, const uint BN, const uint BK, const uint TM,
 __global__ void k5_2d_blocktiling(int M, int N, int K, float alpha,
                                         const float *A, const float *B,
                                         float beta, float *C) {
+  constexpr uint nThreads = (BM * BN) / (TM * TN);
+
+  static_assert(BM % TM == 0, "thread tiles must fill the block tile");
+  static_assert(BN % TN == 0, "thread tiles must fill the block tile");
+  static_assert(nThreads % BK == 0, "each pass must load whole rows of A");
+  static_assert(nThreads % BN == 0, "each pass must load whole rows of B");
+  static_assert(BM % (nThreads / BK) == 0, "A loads must split evenly");
+  static_assert(BK % (nThreads / BN) == 0, "B loads must split evenly");
+
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
 
@@ -15,13 +24,10 @@ __global__ void k5_2d_blocktiling(int M, int N, int K, float alpha,
   float regTM[TM] = {0.0};
   float regTN[TN] = {0.0};
 
-  int totalResultsBlocktile = BM * BN;
-  int numThreadsBlocktile = totalResultsBlocktile / (TM * TN);
-
   const uint k = BN / TN;
 
-  const uint strideA = numThreadsBlocktile / BK;
-  const uint strideB = numThreadsBlocktile / BN;
+  const uint strideA = nThreads / BK;
+  const uint strideB = nThreads / BN;
 
   const uint bkRow = blockIdx.y;
   const uint bkCol = blockIdx.x;

@@ -7,6 +7,9 @@ template <const uint BM, const uint BN, const uint BK, const uint TM>
 __global__ void k4_1d_blocktiling(int M, int N, int K, float alpha,
                                   const float *A, const float *B, float beta,
                                   float *C) {
+  static_assert(BM == BK * TM, "threads must fill Bs in one load");
+  static_assert(BN == BK * TM, "threads must fill As in one load");
+
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
 

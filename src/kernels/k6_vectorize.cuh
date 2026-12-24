@@ -7,6 +7,16 @@ template <const uint BM, const uint BN, const uint BK, const uint TM,
           const uint TN>
 __global__ void k6_vectorize(int M, int N, int K, float alpha, float *A,
                              float *B, float beta, float *C) {
+  constexpr uint nThreads = (BM * BN) / (TM * TN);
+  constexpr uint WLS = 4; // wide load stride
+
+  static_assert(BM % TM == 0, "thread tiles must fill the block tile");
+  static_assert(BN % TN == 0, "thread tiles must fill the block tile");
+  static_assert(TN % WLS == 0, "C is updated as float4");
+  static_assert(BK % WLS == 0, "A is loaded as float4");
+  static_assert(BM == BN, "A and B are loaded with the same thread count");
+  static_assert(nThreads * WLS == BM * BK, "threads must fill As in one load");
+
   __shared__ float As[BM * BK];
   __shared__ float Bs[BK * BN];
 
@@ -22,10 +32,10 @@ __global__ void k6_vectorize(int M, int N, int K, float alpha, float *A,
   const uint tCol = threadIdx.x % k;
   const uint tRow = threadIdx.x / k;
 
-  const uint loadColA = threadIdx.x % (BK / 4);
-  const uint loadRowA = threadIdx.x / (BK / 4);
-  const uint loadColB = threadIdx.x % (BN / 4);
-  const uint loadRowB = threadIdx.x / (BN / 4);
+  const uint loadColA = threadIdx.x % (BK / WLS);
+  const uint loadRowA = threadIdx.x / (BK / WLS);
+  const uint loadColB = threadIdx.x % (BN / WLS);
+  const uint loadRowB = threadIdx.x / (BN / WLS);
 
   A += bkRow * K * BM;
   B += bkCol * BN;
@@ -33,14 +43,14 @@ __global__ void k6_vectorize(int M, int N, int K, float alpha, float *A,
 
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
     float4 tmp =
-        reinterpret_cast<float4 *>(&A[loadRowA * K + loadColA * 4])[0];
-    As[(loadColA * 4 + 0) * BM + loadRowA] = tmp.x;
-    As[(loadColA * 4 + 1) * BM + loadRowA] = tmp.y;
-    As[(loadColA * 4 + 2) * BM + loadRowA] = tmp.z;
-    As[(loadColA * 4 + 3) * BM + loadRowA] = tmp.w;
+        reinterpret_cast<float4 *>(&A[loadRowA * K + loadColA * WLS])[0];
+    As[(loadColA * WLS + 0) * BM + loadRowA] = tmp.x;
+    As[(loadColA * WLS + 1) * BM + loadRowA] = tmp.y;
+    As[(loadColA * WLS + 2) * BM + loadRowA] = tmp.z;
+    As[(loadColA * WLS + 3) * BM + loadRowA] = tmp.w;
 
-    reinterpret_cast<float4 *>(&Bs[loadRowB * BN + loadColB * 4])[0] =
-        reinterpret_cast<float4 *>(&B[loadRowB * N + loadColB * 4])[0];
+    reinterpret_cast<float4 *>(&Bs[loadRowB * BN + loadColB * WLS])[0] =
+        reinterpret_cast<float4 *>(&B[loadRowB * N + loadColB * WLS])[0];
     __syncthreads();
 
     A += BK;
@@ -64,7 +74,7 @@ __global__ void k6_vectorize(int M, int N, int K, float alpha, float *A,
     __syncthreads();
   }
   for (int iTM = 0; iTM < TM; iTM += 1) {
-    for (int iTN = 0; iTN < TN; iTN += 4) {
+    for (int iTN = 0; iTN < TN; iTN += WLS) {
       float4 tmp = reinterpret_cast<float4 *>(
           &C[(tRow * TM + iTM) * N + tCol * TN + iTN])[0];
       tmp.x = alpha * threadResults[iTM * TN + iTN + 0] + beta * tmp.x;

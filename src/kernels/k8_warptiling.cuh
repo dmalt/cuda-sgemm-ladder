@@ -67,15 +67,15 @@ __global__ void __launch_bounds__((BM * BN) / ((WM / LM) * (WN / LN)),
   for (int bkIdx = 0; bkIdx < K; bkIdx += BK) {
     for (int iLoad = 0; iLoad != nLoads; ++iLoad) {
       const uint rowA = loadRowA + iLoad * rowStrideA;
-      float4 tmp = reinterpret_cast<float4 *>(&A[rowA * K + loadColA * 4])[0];
-      As[(loadColA * 4 + 0) * BM + rowA] = tmp.x;
-      As[(loadColA * 4 + 1) * BM + rowA] = tmp.y;
-      As[(loadColA * 4 + 2) * BM + rowA] = tmp.z;
-      As[(loadColA * 4 + 3) * BM + rowA] = tmp.w;
+      float4 tmp = reinterpret_cast<float4 *>(&A[rowA * K + loadColA * WLS])[0];
+      As[(loadColA * WLS + 0) * BM + rowA] = tmp.x;
+      As[(loadColA * WLS + 1) * BM + rowA] = tmp.y;
+      As[(loadColA * WLS + 2) * BM + rowA] = tmp.z;
+      As[(loadColA * WLS + 3) * BM + rowA] = tmp.w;
 
       const uint rowB = loadRowB + iLoad * rowStrideB;
-      reinterpret_cast<float4 *>(&Bs[rowB * BN + loadColB * 4])[0] =
-          reinterpret_cast<float4 *>(&B[rowB * N + loadColB * 4])[0];
+      reinterpret_cast<float4 *>(&Bs[rowB * BN + loadColB * WLS])[0] =
+          reinterpret_cast<float4 *>(&B[rowB * N + loadColB * WLS])[0];
     }
     __syncthreads();
     A += BK;
