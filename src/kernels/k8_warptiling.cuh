@@ -127,3 +127,36 @@ void run_k8(int M, int N, int K, float alpha, float *A, float *B, float beta,
   k8_warptiling<BM, BN, BK, WM, WN, LM, LN>
       <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
 }
+
+void run_k8a(int M, int N, int K, float alpha, float *A, float *B, float beta,
+             float *C) {
+  const uint BK = 16;
+  const uint LM = 8;
+  const uint LN = 4;
+  const uint BM = 128;
+  const uint BN = 128;
+  constexpr uint WM = 64;
+  constexpr uint WN = 32;
+  dim3 gridDim(ceil_div(N, BN), ceil_div(M, BM));
+  dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
+  k8_warptiling<BM, BN, BK, WM, WN, LM, LN>
+      <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+}
+
+void run_k8b(int M, int N, int K, float alpha, float *A, float *B, float beta,
+             float *C) {
+  const uint BK = 16;
+  // lane tile is one subtile of a warptile. It's how the lanes of one
+  // warp are organized for the fixed 'when' indices
+  const uint LM = 8;
+  const uint LN = 4;
+  const uint BM = 128;
+  const uint BN = 128;
+  constexpr uint WM = 64;
+  constexpr uint WN = 64;
+  dim3 gridDim(ceil_div(N, BN), ceil_div(M, BM));
+  dim3 blockDim((BM * BN) / ((WM / LM) * (WN / LN)));
+  const uint MIN_BLOCKS = 3; // to preserve occupancy (or registers spill)
+  k8_warptiling<BM, BN, BK, WM, WN, LM, LN, MIN_BLOCKS>
+      <<<gridDim, blockDim>>>(M, N, K, alpha, A, B, beta, C);
+}

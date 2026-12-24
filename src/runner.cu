@@ -101,7 +101,6 @@ void run_cublas_fp32(cublasHandle_t handle, int M, int N, int K, float alpha,
                CUBLAS_GEMM_DEFAULT_TENSOR_OP);
 }
 
-
 void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
                 float *B, float beta, float *C, cublasHandle_t handle) {
   switch (kernel_num) {
@@ -152,6 +151,12 @@ void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
     break;
   case 8:
     run_k8(M, N, K, alpha, A, B, beta, C);
+    break;
+  case 81:
+    run_k8a(M, N, K, alpha, A, B, beta, C);
+    break;
+  case 82:
+    run_k8b(M, N, K, alpha, A, B, beta, C);
     break;
   default:
     throw std::invalid_argument("Unknown kernel number");

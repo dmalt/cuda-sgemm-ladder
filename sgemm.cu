@@ -10,7 +10,7 @@
 #define cuda_check(err) (cuda_check(err, __FILE__, __LINE__))
 
 const std::string errLogFile = "matrixValidationFailure.txt";
-const int MAX_KERNEL = 50;
+const int MAX_KERNEL = 82;
 
 // cuBLAS FLOPs ceiling is reached at 8192
 // const std::vector<int> SIZE = {128, 256, 512, 1024, 2048, 4096};
@@ -63,13 +63,13 @@ MatricesDevice to_device(const MatricesHost &mh, int max_size) {
       cudaMalloc((void **)&md.dC_ref, sizeof(float) * max_size * max_size));
 
   cuda_check(cudaMemcpy(md.dA, mh.A, sizeof(float) * max_size * max_size,
-                       cudaMemcpyHostToDevice));
+                        cudaMemcpyHostToDevice));
   cuda_check(cudaMemcpy(md.dB, mh.B, sizeof(float) * max_size * max_size,
-                       cudaMemcpyHostToDevice));
+                        cudaMemcpyHostToDevice));
   cuda_check(cudaMemcpy(md.dC, mh.C, sizeof(float) * max_size * max_size,
-                       cudaMemcpyHostToDevice));
+                        cudaMemcpyHostToDevice));
   cuda_check(cudaMemcpy(md.dC_ref, mh.C, sizeof(float) * max_size * max_size,
-                       cudaMemcpyHostToDevice));
+                        cudaMemcpyHostToDevice));
   return md;
 }
 
@@ -149,7 +149,7 @@ void benchmark(int m, int n, int k, float alpha, float beta, MatricesDevice &md,
   // make dC and dC_ref equal again (we modified dC while calling our kernel
   // for benchmarking)
   cuda_check(cudaMemcpy(md.dC, md.dC_ref, sizeof(float) * m * n,
-                       cudaMemcpyDeviceToDevice));
+                        cudaMemcpyDeviceToDevice));
 }
 
 enum Mode {
@@ -194,8 +194,7 @@ Config parse_args(int argc, char **argv) {
   if (argc == 2 && std::string(argv[1]) == "--info") {
     cuda_device_info();
     exit(EXIT_SUCCESS);
-  } 
-
+  }
 
   Config cfg;
   try {
