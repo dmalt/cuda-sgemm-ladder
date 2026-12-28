@@ -16,6 +16,8 @@ void cuda_check(cudaError_t error, const char *file, int line) {
   }
 };
 
+#define cuda_check(err) (cuda_check(err, __FILE__, __LINE__))
+
 void cuda_device_info() {
   int deviceId;
 
@@ -91,72 +93,123 @@ bool verify_matrix(float *matRef, float *matOut, int N) {
   return true;
 }
 
-void run_cublas_fp32(cublasHandle_t handle, int M, int N, int K, float alpha,
-                     float *A, float *B, float beta, float *C) {
+MatricesHost make_rand_matrices(int max_size, float alpha, float beta) {
+  MatricesHost m;
+  const size_t s = sizeof(float) * max_size * max_size;
+  m.M = max_size;
+  m.N = max_size;
+  m.K = max_size;
+  m.A = (float *)malloc(s);
+  m.B = (float *)malloc(s);
+  m.C = (float *)malloc(s);
+  m.alpha = alpha;
+  m.beta = beta;
+
+  randomize_matrix(m.A, max_size * max_size);
+  randomize_matrix(m.B, max_size * max_size);
+  randomize_matrix(m.C, max_size * max_size);
+  return m;
+}
+
+void free_matrices(MatricesHost &mh) {
+  free(mh.A);
+  free(mh.B);
+  free(mh.C);
+  mh.A = nullptr;
+  mh.B = nullptr;
+  mh.C = nullptr;
+}
+
+MatricesDevice to_device(const MatricesHost &mh) {
+  MatricesDevice md;
+  const size_t sA = sizeof(float) * mh.M * mh.K;
+  const size_t sB = sizeof(float) * mh.K * mh.N;
+  const size_t sC = sizeof(float) * mh.M * mh.N;
+
+  cuda_check(cudaMalloc((void **)&md.dA, sA));
+  cuda_check(cudaMalloc((void **)&md.dB, sB));
+  cuda_check(cudaMalloc((void **)&md.dC, sC));
+
+  cuda_check(cudaMemcpy(md.dA, mh.A, sA, cudaMemcpyHostToDevice));
+  cuda_check(cudaMemcpy(md.dB, mh.B, sB, cudaMemcpyHostToDevice));
+  cuda_check(cudaMemcpy(md.dC, mh.C, sC, cudaMemcpyHostToDevice));
+
+  md.M = mh.M;
+  md.N = mh.N;
+  md.K = mh.K;
+  md.alpha = mh.alpha;
+  md.beta = mh.beta;
+  return md;
+}
+
+void free_matrices(MatricesDevice &md) {
+  cudaFree(md.dA);
+  cudaFree(md.dB);
+  cudaFree(md.dC);
+}
+
+void run_cublas_fp32(cublasHandle_t handle, MatricesDevice &md) {
   // cuBLAS uses column-major order. So we change the order of our row-major A &
   // B, since (B^T*A^T)^T = (A*B)
   // This runs cuBLAS in full fp32 mode
-  cublasGemmEx(handle, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &alpha, B, CUDA_R_32F,
-               N, A, CUDA_R_32F, K, &beta, C, CUDA_R_32F, N, CUBLAS_COMPUTE_32F,
+  cublasGemmEx(handle, CUBLAS_OP_N, CUBLAS_OP_N, md.N, md.M, md.K, &md.alpha,
+               md.dB, CUDA_R_32F, md.N, md.dA, CUDA_R_32F, md.K, &md.beta,
+               md.dC, CUDA_R_32F, md.N, CUBLAS_COMPUTE_32F,
                CUBLAS_GEMM_DEFAULT_TENSOR_OP);
 }
 
-void run_kernel(int kernel_num, int M, int N, int K, float alpha, float *A,
-                float *B, float beta, float *C, cublasHandle_t handle) {
+void run_kernel(int kernel_num, MatricesDevice &md) {
   switch (kernel_num) {
-  case 0:
-    run_cublas_fp32(handle, M, N, K, alpha, A, B, beta, C);
-    break;
   case 1:
-    run_k1(M, N, K, alpha, A, B, beta, C);
+    run_k1(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 2:
-    run_k2(M, N, K, alpha, A, B, beta, C);
+    run_k2(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 21:
-    run_k2a(M, N, K, alpha, A, B, beta, C);
+    run_k2a(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 22:
-    run_k2b(M, N, K, alpha, A, B, beta, C);
+    run_k2b(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 3:
-    run_k3(M, N, K, alpha, A, B, beta, C);
+    run_k3(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 31:
-    run_k3a(M, N, K, alpha, A, B, beta, C);
+    run_k3a(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 32:
-    run_k3b(M, N, K, alpha, A, B, beta, C);
+    run_k3b(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 33:
-    run_k3c<43>(M, N, K, alpha, A, B, beta, C);
+    run_k3c<43>(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 34:
-    run_k3c<46>(M, N, K, alpha, A, B, beta, C);
+    run_k3c<46>(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 35:
-    run_k3c<48>(M, N, K, alpha, A, B, beta, C);
+    run_k3c<48>(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 4:
-    run_k4(M, N, K, alpha, A, B, beta, C);
+    run_k4(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 5:
-    run_k5(M, N, K, alpha, A, B, beta, C);
+    run_k5(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 6:
-    run_k6(M, N, K, alpha, A, B, beta, C);
+    run_k6(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 7:
-    run_k7(M, N, K, alpha, A, B, beta, C);
+    run_k7(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 8:
-    run_k8(M, N, K, alpha, A, B, beta, C);
+    run_k8(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 81:
-    run_k8a(M, N, K, alpha, A, B, beta, C);
+    run_k8a(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   case 82:
-    run_k8b(M, N, K, alpha, A, B, beta, C);
+    run_k8b(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
     break;
   default:
     throw std::invalid_argument("Unknown kernel number");
