@@ -11,6 +11,22 @@
 
 const std::string errLogFile = "matrixValidationFailure.txt";
 
+const float ALPHA = 0.5, BETA = 3.0; // GEMM input parameters, C=α*AB+β*C
+const std::vector<int> SIZES = {128, 256, 512, 1024, 2048, 4096};
+
+enum Mode {
+  Run,
+  Check,
+  Bench,
+};
+
+struct Config {
+  std::string kernel;
+  Mode mode = Mode::Run;
+  int reps = 50;
+  int size = 4096;
+};
+
 // Verify the correctness of the calculation
 void check_correct(const cublasHandle_t handle, const SgemmArgsHost &mh,
                    SgemmArgsDevice &md, const std::string &kernel) {
@@ -49,20 +65,6 @@ void check_correct(const cublasHandle_t handle, const SgemmArgsHost &mh,
   free(c_ref);
   free(c_out);
 }
-
-enum Mode {
-  Run,
-  Check,
-  Bench,
-};
-
-const std::vector<int> SIZES = {128, 256, 512, 1024, 2048, 4096};
-struct Config {
-  std::string kernel;
-  Mode mode = Mode::Run;
-  int reps = 50;
-  int size = 4096;
-};
 
 std::optional<Mode> from_str(const std::string &s) {
   if (s == "--run") {
@@ -187,9 +189,7 @@ int main(int argc, char **argv) {
 
   std::cout << "Matrix size: " << cfg.size << std::endl;
 
-  float alpha = 0.5, beta = 3.0; // GEMM input parameters, C=α*AB+β*C
-
-  SgemmArgsHost args_host = make_rand_matrices(cfg.size, alpha, beta);
+  SgemmArgsHost args_host = make_rand_matrices(cfg.size, ALPHA, BETA);
   SgemmArgsDevice args_device = to_device(args_host);
 
   cublasHandle_t handle = nullptr;
@@ -203,7 +203,7 @@ int main(int argc, char **argv) {
                       : run_kernel(cfg.kernel, args_device);
   };
   std::cout << "dimensions(m=n=k) " << cfg.size;
-  std::cout << ", alpha: " << alpha << ", beta: " << beta << std::endl;
+  std::cout << ", alpha: " << ALPHA << ", beta: " << BETA << std::endl;
   if (cfg.kernel == "0" && cfg.mode == Mode::Check) {
     std::cout << "Checking cuBLAS against itself is not supported" << std::endl;
     exit(EXIT_FAILURE);
