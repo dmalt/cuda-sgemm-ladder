@@ -33,8 +33,8 @@ __global__ void k3b_shared_mem_nounroll(int M, int N, int K, float alpha,
     A += BLOCKSIZE;
     B += BLOCKSIZE * N;
 
-    for (int i = 0; i < bs; i++) { // runtime trip count, everything else static
-      acc += As[tRow * BLOCKSIZE + i] * Bs[i * BLOCKSIZE + tCol];
+    for (int iDot = 0; iDot < bs; iDot++) { // runtime trip count, everything else static
+      acc += As[tRow * BLOCKSIZE + iDot] * Bs[iDot * BLOCKSIZE + tCol];
     }
     __syncthreads();
   }

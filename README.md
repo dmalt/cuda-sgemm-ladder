@@ -47,6 +47,8 @@ of that repo.
 
 ## Known issues
 
+### Killing the zombie sessions
+
 After `make rsetup` colab sessions sometimes take a long time / forever to
 startup, probably due to the load. When this is happens, interrupting the session
 with `Ctrl + C` sometimes results into a broken session. It looks as follows:
