@@ -11,10 +11,6 @@
 
 const std::string errLogFile = "matrixValidationFailure.txt";
 
-// cuBLAS FLOPs ceiling is reached at 8192
-// const std::vector<int> SIZE = {128, 256, 512, 1024, 2048, 4096};
-const std::vector<int> SIZE = {4096};
-
 // Verify the correctness of the calculation
 void check_correct(const cublasHandle_t handle, const SgemmArgsHost &mh,
                    SgemmArgsDevice &md, const std::string &kernel) {
@@ -60,11 +56,12 @@ enum Mode {
   Bench,
 };
 
+const std::vector<int> SIZES = {128, 256, 512, 1024, 2048, 4096};
 struct Config {
   std::string kernel;
   Mode mode = Mode::Run;
   int reps = 50;
-
+  int size = 4096;
 };
 
 std::optional<Mode> from_str(const std::string &s) {
@@ -83,9 +80,23 @@ void usage(const char *prog) {
   std::cerr
       << "  --run       one launch, no check (default)\n"
       << "  --check     compare against cuBLAS\n"
-      << "  --bench     time --reps launches after a warm-up (default 50)\n";
-  std::cerr << "\nAVAILABLE KERNELS:" << std::endl;
+      << "  --bench     time --reps launches after a warm-up (default 50)\n"
+      << "  --size N    matrix size, default 4096. One of:";
+  for (int s : SIZES) {
+    std::cerr << " " << s;
+  }
+  std::cerr << "\n\n";
+  std::cerr << "AVAILABLE KERNELS:" << std::endl;
   list_kernels();
+}
+
+bool size_allowed(int size) {
+  for (int s : SIZES) {
+    if (s == size) {
+      return true;
+    }
+  }
+  return false;
 }
 
 Config parse_args(int argc, char **argv) {
@@ -115,10 +126,17 @@ Config parse_args(int argc, char **argv) {
       cfg.reps = std::stoi(argv[++i]);
     } else if (auto mode = from_str(arg)) {
       cfg.mode = *mode;
+    } else if (arg == "--size" && i + 1 < argc) {
+      cfg.size = std::stoi(argv[++i]);
     } else {
       std::cerr << "Unknown argument " << arg << std::endl;
       exit(EXIT_FAILURE);
     }
+  }
+  if (!size_allowed(cfg.size)) {
+    std::cerr << "Unsupported size " << cfg.size << std::endl;
+    usage(argv[0]);
+    exit(EXIT_FAILURE);
   }
   return cfg;
 }
@@ -167,13 +185,11 @@ int main(int argc, char **argv) {
 
   printf("Running kernel %s on device %d.\n", cfg.kernel.c_str(), deviceIdx);
 
-  long m, max_size;
-  max_size = SIZE[SIZE.size() - 1];
-  std::cout << "Max size: " << max_size << std::endl;
+  std::cout << "Matrix size: " << cfg.size << std::endl;
 
   float alpha = 0.5, beta = 3.0; // GEMM input parameters, C=α*AB+β*C
 
-  SgemmArgsHost args_host = make_rand_matrices(max_size, alpha, beta);
+  SgemmArgsHost args_host = make_rand_matrices(cfg.size, alpha, beta);
   SgemmArgsDevice args_device = to_device(args_host);
 
   cublasHandle_t handle = nullptr;
@@ -186,36 +202,30 @@ int main(int argc, char **argv) {
     cfg.kernel == "0" ? run_cublas_fp32(handle, args_device)
                       : run_kernel(cfg.kernel, args_device);
   };
-  for (int size : SIZE) {
-    m = size;
-
-    std::cout << "dimensions(m=n=k) " << m << ", alpha: " << alpha
-              << ", beta: " << beta << std::endl;
-    if (cfg.kernel == "0" && cfg.mode == Mode::Check) {
-
-      std::cout << "Checking cuBLAS against itself is not supported"
-                << std::endl;
-      exit(EXIT_FAILURE);
-    }
-
-    switch (cfg.mode) {
-    case Mode::Check:
-      check_correct(handle, args_host, args_device, cfg.kernel);
-      std::cout << "Kernel " << cfg.kernel << " is OK." << std::endl;
-      break;
-    case Mode::Bench: {
-      float avg_sec = benchmark(launch, cfg.reps);
-      report(args_host.M, args_host.N, args_host.K, avg_sec);
-      break;
-    }
-    case Mode::Run:
-      launch();
-      break;
-    }
-
-    cuda_check(cudaDeviceSynchronize());
-    cuda_check(cudaGetLastError());
+  std::cout << "dimensions(m=n=k) " << cfg.size;
+  std::cout << ", alpha: " << alpha << ", beta: " << beta << std::endl;
+  if (cfg.kernel == "0" && cfg.mode == Mode::Check) {
+    std::cout << "Checking cuBLAS against itself is not supported" << std::endl;
+    exit(EXIT_FAILURE);
   }
+
+  switch (cfg.mode) {
+  case Mode::Check:
+    check_correct(handle, args_host, args_device, cfg.kernel);
+    std::cout << "Kernel " << cfg.kernel << " is OK." << std::endl;
+    break;
+  case Mode::Bench: {
+    float avg_sec = benchmark(launch, cfg.reps);
+    report(args_host.M, args_host.N, args_host.K, avg_sec);
+    break;
+  }
+  case Mode::Run:
+    launch();
+    break;
+  }
+
+  cuda_check(cudaDeviceSynchronize());
+  cuda_check(cudaGetLastError());
 
   free_matrices(args_host);
   free_matrices(args_device);

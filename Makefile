@@ -16,6 +16,7 @@ SSH := ssh -o ProxyCommand='colab ssh --proxy-mode -s $(SESSION) --gpu $(GPU)' \
 	   root@colab
 RDIR := /content/sgemm
 REPO_URL := https://github.com/dmalt/cuda-sgemm-ladder.git
+SIZE ?= 4096
 
 all: build
 
@@ -31,7 +32,7 @@ debug:
 	@$(MAKE) -C $(BUILD_DIR)
 
 check: build
-	@$(BUILD_DIR)/sgemm $(KERNEL) --check
+	@$(BUILD_DIR)/sgemm $(KERNEL) --check --size $(SIZE)
 info: build
 	@$(BUILD_DIR)/sgemm --info
 
@@ -44,10 +45,10 @@ profile: build
 	@ncu --set full \
 		--export $(BENCHMARK_DIR)/$(PREFIX)kernel_$(KERNEL) \
 		--force-overwrite $(BUILD_DIR)/sgemm \
-		$(KERNEL)
+		$(KERNEL) --size $(SIZE)
 
 bench: build
-	@$(BUILD_DIR)/sgemm $(KERNEL) --bench
+	@$(BUILD_DIR)/sgemm $(KERNEL) --bench --size $(SIZE)
 
 # REMOTE COMMANDS FOR RUNNING ON GOOGLE COLAB. REQUIRE THE COLAB CLI
 rsession:
@@ -62,12 +63,12 @@ rclone:
 	@$(SSH) "rm -rf $(RDIR) && git clone $(REPO_URL) $(RDIR)"
 rsetup: rsession rclone
 rprofile: rshowcommit
-	@$(SSH) 'cd $(RDIR) && make profile KERNEL=$(KERNEL) PREFIX=$(PREFIX)'
+	@$(SSH) 'cd $(RDIR) && make profile KERNEL=$(KERNEL) SIZE=$(SIZE) PREFIX=$(PREFIX)'
 	@colab download -s $(SESSION) \
 		"$(RDIR)/benchmark_results/$(PREFIX)kernel_$(KERNEL).ncu-rep" \
 		"benchmark_results/$(PREFIX)kernel_$(KERNEL).ncu-rep"
 rcheck: rshowcommit
-	@$(SSH) 'cd $(RDIR) && make check KERNEL=$(KERNEL)'
+	@$(SSH) 'cd $(RDIR) && make check KERNEL=$(KERNEL) SIZE=$(SIZE)'
 rshowcommit:
 	@$(SSH) 'cd $(RDIR) && echo Current commit: `git log -1 --oneline`'
 rinfo:
