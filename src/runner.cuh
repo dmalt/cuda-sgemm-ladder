@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -42,4 +43,6 @@ void free_matrices(MatricesDevice &md);
 MatricesDevice to_device(const MatricesHost &mh);
 
 void run_cublas_fp32(cublasHandle_t handle, MatricesDevice &md);
-void run_kernel(int kernel_num, MatricesDevice &md);
+void run_kernel(const std::string &id, MatricesDevice &md);
+bool kernel_exists(const std::string &id);
+void list_kernels();

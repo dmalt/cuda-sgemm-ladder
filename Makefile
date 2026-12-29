@@ -39,7 +39,7 @@ clean:
 	@rm -rf $(BUILD_DIR)
 
 
-# Usage: make profile KERNEL=<integer> PREFIX=<optional string>
+# Usage: make profile KERNEL=<id> PREFIX=<optional string>
 profile: build
 	@ncu --set full \
 		--export $(BENCHMARK_DIR)/$(PREFIX)kernel_$(KERNEL) \

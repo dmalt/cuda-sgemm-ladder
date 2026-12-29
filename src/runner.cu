@@ -6,7 +6,10 @@
 #include <cstdio>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 void cuda_check(cudaError_t error, const char *file, int line) {
   if (error != cudaSuccess) {
@@ -158,60 +161,55 @@ void run_cublas_fp32(cublasHandle_t handle, MatricesDevice &md) {
                CUBLAS_GEMM_DEFAULT_TENSOR_OP);
 }
 
-void run_kernel(int kernel_num, MatricesDevice &md) {
-  switch (kernel_num) {
-  case 1:
-    run_k1(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 2:
-    run_k2(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 21:
-    run_k2a(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 22:
-    run_k2b(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 3:
-    run_k3(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 31:
-    run_k3a(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 32:
-    run_k3b(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 33:
-    run_k3c<43>(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 34:
-    run_k3c<46>(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 35:
-    run_k3c<48>(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 4:
-    run_k4(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 5:
-    run_k5(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 6:
-    run_k6(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 7:
-    run_k7(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 8:
-    run_k8(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 81:
-    run_k8a(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  case 82:
-    run_k8b(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
-    break;
-  default:
-    throw std::invalid_argument("Unknown kernel number");
+using Launcher = void (*)(int M, int N, int K, float alpha, float *A, float *B,
+                          float beta, float *C);
+
+struct Kernel {
+  std::string id;
+  std::string description;
+  Launcher run;
+};
+
+const std::vector<Kernel> KERNELS = {
+    {"1", "naive", run_k1},
+    {"2", "coalesced", run_k2},
+    {"2a", "coalesced, indices swapped", run_k2a},
+    {"2b", "coalesced, grid swapped", run_k2b},
+    {"3", "shared memory", run_k3},
+    {"3a", "shared memory, runtime block size", run_k3a},
+    {"3b", "shared memory, inner loop not unrolled", run_k3b},
+    {"3c-43", "shared memory, As row stride 43", run_k3c<43>},
+    {"3c-46", "shared memory, As row stride 46", run_k3c<46>},
+    {"3c-48", "shared memory, As row stride 48", run_k3c<48>},
+    {"4", "1D block tiling", run_k4},
+    {"5", "2D block tiling", run_k5},
+    {"6", "vectorized loads", run_k6},
+    {"7", "reduced bank conflicts", run_k7},
+    {"8", "warp tiling, BK=8, WN=32", run_k8},
+    {"8a", "warp tiling, BK=16, WN=32", run_k8a},
+    {"8b", "warp tiling, BK=16, WN=64", run_k8b},
+};
+
+const Kernel *find_kernel(const std::string &id) {
+  for (const Kernel &k : KERNELS) {
+    if (k.id == id)
+      return &k;
+  }
+  return nullptr;
+}
+
+bool kernel_exists(const std::string &id) { return find_kernel(id) != nullptr; }
+
+void run_kernel(const std::string &id, MatricesDevice &md) {
+  const Kernel *k = find_kernel(id);
+  if (!k)
+    throw std::invalid_argument("Unknown kernel " + id);
+  k->run(md.M, md.N, md.K, md.alpha, md.dA, md.dB, md.beta, md.dC);
+}
+
+void list_kernels() {
+  std::cerr << " 0\tcuBLAS\n";
+  for (const Kernel &k : KERNELS) {
+    std::cerr << " " << k.id << "\t" << k.description << "\n";
   }
 }

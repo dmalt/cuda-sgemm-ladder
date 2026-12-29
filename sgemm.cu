@@ -10,15 +10,14 @@
 #define cuda_check(err) (cuda_check(err, __FILE__, __LINE__))
 
 const std::string errLogFile = "matrixValidationFailure.txt";
-const int MAX_KERNEL = 82;
 
 // cuBLAS FLOPs ceiling is reached at 8192
 // const std::vector<int> SIZE = {128, 256, 512, 1024, 2048, 4096};
 const std::vector<int> SIZE = {4096};
 
 // Verify the correctness of the calculation
-void check_correct(cublasHandle_t handle, const MatricesHost &mh,
-                   MatricesDevice &md, int kernel) {
+void check_correct(const cublasHandle_t handle, const MatricesHost &mh,
+                   MatricesDevice &md, const std::string &kernel) {
   const size_t bytes = sizeof(float) * mh.M * mh.N;
 
   run_cublas_fp32(handle, md);
@@ -62,7 +61,7 @@ enum Mode {
 };
 
 struct Config {
-  int kernel;
+  std::string kernel;
   Mode mode = Mode::Run;
   int reps = 50;
 };
@@ -78,9 +77,10 @@ std::optional<Mode> from_str(const std::string &s) {
   return std::nullopt;
 }
 void usage(const char *prog) {
+  std::cerr << "Usage: " << prog
+            << " KERNEL [--run|--check|--bench] [--reps N]\n";
+  list_kernels();
   std::cerr
-      << "Usage: " << prog << " KERNEL_NUM [--run|--check|--bench] [--reps N]\n"
-      << "  KERNEL_NUM  0-" << MAX_KERNEL << " (0 = cuBLAS)\n"
       << "  --run       one launch, no check (default)\n"
       << "  --check     compare against cuBLAS\n"
       << "  --bench     time --reps launches after a warm-up (default 50)\n";
@@ -88,8 +88,7 @@ void usage(const char *prog) {
 
 Config parse_args(int argc, char **argv) {
   if (argc < 2) {
-    std::cerr << "Please select a kernel (range 0 - " << MAX_KERNEL
-              << ", 0 for NVIDIA cuBLAS)" << std::endl;
+    std::cerr << "Please select a kernel." << std::endl;
     usage(argv[0]);
     exit(EXIT_FAILURE);
   }
@@ -100,17 +99,11 @@ Config parse_args(int argc, char **argv) {
   }
 
   Config cfg;
-  try {
-    cfg.kernel = std::stoi(argv[1]);
-  } catch (const std::exception &) {
-    std::cout << "Bad argument: " << argv[1] << std::endl;
-    usage(argv[0]);
-    exit(EXIT_FAILURE);
-  }
+  cfg.kernel = argv[1];
 
-  if (cfg.kernel < 0 || cfg.kernel > MAX_KERNEL) {
-    std::cerr << "Please enter a valid kernel number (0-" << MAX_KERNEL << ")"
-              << std::endl;
+  if (cfg.kernel != "0" && !kernel_exists(cfg.kernel)) {
+    std::cerr << "Unknown kernel " << cfg.kernel << std::endl;
+    usage(argv[0]);
     exit(EXIT_FAILURE);
   }
 
@@ -170,7 +163,7 @@ int main(int argc, char **argv) {
   }
   cuda_check(cudaSetDevice(deviceIdx));
 
-  printf("Running kernel %d on device %d.\n", cfg.kernel, deviceIdx);
+  printf("Running kernel %s on device %d.\n", cfg.kernel.c_str(), deviceIdx);
 
   long m, n, k, max_size;
   max_size = SIZE[SIZE.size() - 1];
@@ -181,22 +174,22 @@ int main(int argc, char **argv) {
   MatricesHost mh = make_rand_matrices(max_size, alpha, beta);
   MatricesDevice md = to_device(mh);
 
-  const bool need_handle = cfg.kernel == 0 || cfg.mode == Mode::Check;
   cublasHandle_t handle = nullptr;
-  if (need_handle && cublasCreate(&handle)) {
+  if (cublasCreate(&handle)) {
     std::cerr << "Create cublas handle error." << std::endl;
     exit(EXIT_FAILURE);
   };
 
   auto launch = [&] {
-    cfg.kernel == 0 ? run_cublas_fp32(handle, md) : run_kernel(cfg.kernel, md);
+    cfg.kernel == "0" ? run_cublas_fp32(handle, md)
+                      : run_kernel(cfg.kernel, md);
   };
   for (int size : SIZE) {
     m = n = k = size;
 
     std::cout << "dimensions(m=n=k) " << m << ", alpha: " << alpha
               << ", beta: " << beta << std::endl;
-    if (cfg.kernel == 0 && cfg.mode == Mode::Check) {
+    if (cfg.kernel == "0" && cfg.mode == Mode::Check) {
 
       std::cout << "Checking cuBLAS against itself is not supported"
                 << std::endl;
@@ -224,9 +217,7 @@ int main(int argc, char **argv) {
 
   free_matrices(mh);
   free_matrices(md);
-
-  if (need_handle)
-    cublasDestroy(handle);
+  cublasDestroy(handle);
 
   return 0;
 };
