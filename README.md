@@ -44,3 +44,21 @@ Based on Simon Boehm's [article](https://siboehm.com/articles/22/CUDA-MMM) and
 [code](https://github.com/siboehm/SGEMM_CUDA).
 The first drafts of these kernels are in [my fork](https://github.com/dmalt/SGEMM_CUDA)
 of that repo.
+
+## Known issues
+
+After `make rsetup` colab sessions sometimes take a long time / forever to
+startup, probably due to the load. When this is happens, interrupting the session
+with `Ctrl + C` sometimes results into a broken session. It looks as follows:
+
+```sh
+$ colab sessions
+[?] gpu-t4-s-ft-usw4a1-1szyvulohz8t6 | Hardware: T4 | Shape: Standard | Variant: GPU
+```
+
+Note the `[?]` in place, where the session name should be. This broken session
+doesn't get collected with `colab stop` (or with `make rstop`, which uses
+`colab stop`). To kill the problematic session, go to the Colab UI and in the
+top right corner click the down-pointing triangle beside the "Connect T4" button and
+then select "Manage Sessions". A popup window will appear, from which you can delete
+the problematic session.
