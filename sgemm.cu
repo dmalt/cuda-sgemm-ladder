@@ -167,7 +167,7 @@ int main(int argc, char **argv) {
 
   printf("Running kernel %s on device %d.\n", cfg.kernel.c_str(), deviceIdx);
 
-  long m, n, max_size;
+  long m, max_size;
   max_size = SIZE[SIZE.size() - 1];
   std::cout << "Max size: " << max_size << std::endl;
 
@@ -187,7 +187,7 @@ int main(int argc, char **argv) {
                       : run_kernel(cfg.kernel, args_device);
   };
   for (int size : SIZE) {
-    m = n = size;
+    m = size;
 
     std::cout << "dimensions(m=n=k) " << m << ", alpha: " << alpha
               << ", beta: " << beta << std::endl;

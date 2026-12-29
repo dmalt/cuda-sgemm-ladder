@@ -96,8 +96,8 @@ bool verify_matrix(float *matRef, float *matOut, int N) {
   return true;
 }
 
-MatricesHost make_rand_matrices(int max_size, float alpha, float beta) {
-  MatricesHost m;
+SgemmArgsHost make_rand_matrices(int max_size, float alpha, float beta) {
+  SgemmArgsHost m;
   const size_t s = sizeof(float) * max_size * max_size;
   m.M = max_size;
   m.N = max_size;
@@ -114,7 +114,7 @@ MatricesHost make_rand_matrices(int max_size, float alpha, float beta) {
   return m;
 }
 
-void free_matrices(MatricesHost &mh) {
+void free_matrices(SgemmArgsHost &mh) {
   free(mh.A);
   free(mh.B);
   free(mh.C);
@@ -123,8 +123,8 @@ void free_matrices(MatricesHost &mh) {
   mh.C = nullptr;
 }
 
-MatricesDevice to_device(const MatricesHost &mh) {
-  MatricesDevice md;
+SgemmArgsDevice to_device(const SgemmArgsHost &mh) {
+  SgemmArgsDevice md;
   const size_t sA = sizeof(float) * mh.M * mh.K;
   const size_t sB = sizeof(float) * mh.K * mh.N;
   const size_t sC = sizeof(float) * mh.M * mh.N;
@@ -145,13 +145,13 @@ MatricesDevice to_device(const MatricesHost &mh) {
   return md;
 }
 
-void free_matrices(MatricesDevice &md) {
+void free_matrices(SgemmArgsDevice &md) {
   cudaFree(md.dA);
   cudaFree(md.dB);
   cudaFree(md.dC);
 }
 
-void run_cublas_fp32(cublasHandle_t handle, MatricesDevice &md) {
+void run_cublas_fp32(cublasHandle_t handle, SgemmArgsDevice &md) {
   // cuBLAS uses column-major order. So we change the order of our row-major A &
   // B, since (B^T*A^T)^T = (A*B)
   // This runs cuBLAS in full fp32 mode
@@ -200,7 +200,7 @@ const Kernel *find_kernel(const std::string &id) {
 
 bool kernel_exists(const std::string &id) { return find_kernel(id) != nullptr; }
 
-void run_kernel(const std::string &id, MatricesDevice &md) {
+void run_kernel(const std::string &id, SgemmArgsDevice &md) {
   const Kernel *k = find_kernel(id);
   if (!k)
     throw std::invalid_argument("Unknown kernel " + id);
