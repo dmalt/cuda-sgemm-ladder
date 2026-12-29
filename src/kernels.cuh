@@ -13,3 +13,4 @@
 #include "kernels/k6_vectorize.cuh"
 #include "kernels/k7_bank_conflicts.cuh"
 #include "kernels/k8_warptiling.cuh"
+#include "kernels/k10_boehm.cuh"

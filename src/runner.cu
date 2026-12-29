@@ -188,6 +188,7 @@ const std::vector<Kernel> KERNELS = {
     {"8", "warp tiling, BK=8, WN=32", run_k8},
     {"8a", "warp tiling, BK=16, WN=32", run_k8a},
     {"8b", "warp tiling, BK=16, WN=64", run_k8b},
+    {"10-boehm", "Boehm's warp tiling, for comparison", run_k10_boehm},
 };
 
 const Kernel *find_kernel(const std::string &id) {
