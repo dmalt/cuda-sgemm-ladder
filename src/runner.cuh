@@ -16,7 +16,7 @@ void randomize_matrix(float *mat, int N);
 void print_matrix(const float *A, int M, int N, std::ofstream &fs);
 bool verify_matrix(float *mat1, float *mat2, int N);
 
-struct MatricesHost {
+struct SgemmArgsHost {
   int M;
   int N;
   int K;
@@ -26,10 +26,10 @@ struct MatricesHost {
   float *B = nullptr;
   float *C = nullptr;
 };
-void free_matrices(MatricesHost &mh);
-MatricesHost make_rand_matrices(int max_size, float alpha, float beta);
+void free_matrices(SgemmArgsHost &mh);
+SgemmArgsHost make_rand_matrices(int max_size, float alpha, float beta);
 
-struct MatricesDevice {
+struct SgemmArgsDevice {
   int M;
   int N;
   int K;
@@ -39,10 +39,10 @@ struct MatricesDevice {
   float *dB = nullptr;
   float *dC = nullptr;
 };
-void free_matrices(MatricesDevice &md);
-MatricesDevice to_device(const MatricesHost &mh);
+void free_matrices(SgemmArgsDevice &md);
+SgemmArgsDevice to_device(const SgemmArgsHost &mh);
 
-void run_cublas_fp32(cublasHandle_t handle, MatricesDevice &md);
-void run_kernel(const std::string &id, MatricesDevice &md);
+void run_cublas_fp32(cublasHandle_t handle, SgemmArgsDevice &md);
+void run_kernel(const std::string &id, SgemmArgsDevice &md);
 bool kernel_exists(const std::string &id);
 void list_kernels();

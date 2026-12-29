@@ -16,8 +16,8 @@ const std::string errLogFile = "matrixValidationFailure.txt";
 const std::vector<int> SIZE = {4096};
 
 // Verify the correctness of the calculation
-void check_correct(const cublasHandle_t handle, const MatricesHost &mh,
-                   MatricesDevice &md, const std::string &kernel) {
+void check_correct(const cublasHandle_t handle, const SgemmArgsHost &mh,
+                   SgemmArgsDevice &md, const std::string &kernel) {
   const size_t bytes = sizeof(float) * mh.M * mh.N;
 
   run_cublas_fp32(handle, md);
@@ -64,6 +64,7 @@ struct Config {
   std::string kernel;
   Mode mode = Mode::Run;
   int reps = 50;
+
 };
 
 std::optional<Mode> from_str(const std::string &s) {
@@ -79,11 +80,12 @@ std::optional<Mode> from_str(const std::string &s) {
 void usage(const char *prog) {
   std::cerr << "Usage: " << prog
             << " KERNEL [--run|--check|--bench] [--reps N]\n";
-  list_kernels();
   std::cerr
       << "  --run       one launch, no check (default)\n"
       << "  --check     compare against cuBLAS\n"
       << "  --bench     time --reps launches after a warm-up (default 50)\n";
+  std::cerr << "\nAVAILABLE KERNELS:" << std::endl;
+  list_kernels();
 }
 
 Config parse_args(int argc, char **argv) {
@@ -165,14 +167,14 @@ int main(int argc, char **argv) {
 
   printf("Running kernel %s on device %d.\n", cfg.kernel.c_str(), deviceIdx);
 
-  long m, n, k, max_size;
+  long m, n, max_size;
   max_size = SIZE[SIZE.size() - 1];
   std::cout << "Max size: " << max_size << std::endl;
 
   float alpha = 0.5, beta = 3.0; // GEMM input parameters, C=α*AB+β*C
 
-  MatricesHost mh = make_rand_matrices(max_size, alpha, beta);
-  MatricesDevice md = to_device(mh);
+  SgemmArgsHost args_host = make_rand_matrices(max_size, alpha, beta);
+  SgemmArgsDevice args_device = to_device(args_host);
 
   cublasHandle_t handle = nullptr;
   if (cublasCreate(&handle)) {
@@ -181,11 +183,11 @@ int main(int argc, char **argv) {
   };
 
   auto launch = [&] {
-    cfg.kernel == "0" ? run_cublas_fp32(handle, md)
-                      : run_kernel(cfg.kernel, md);
+    cfg.kernel == "0" ? run_cublas_fp32(handle, args_device)
+                      : run_kernel(cfg.kernel, args_device);
   };
   for (int size : SIZE) {
-    m = n = k = size;
+    m = n = size;
 
     std::cout << "dimensions(m=n=k) " << m << ", alpha: " << alpha
               << ", beta: " << beta << std::endl;
@@ -198,12 +200,12 @@ int main(int argc, char **argv) {
 
     switch (cfg.mode) {
     case Mode::Check:
-      check_correct(handle, mh, md, cfg.kernel);
+      check_correct(handle, args_host, args_device, cfg.kernel);
       std::cout << "Kernel " << cfg.kernel << " is OK." << std::endl;
       break;
     case Mode::Bench: {
       float avg_sec = benchmark(launch, cfg.reps);
-      report(mh.M, mh.N, mh.K, avg_sec);
+      report(args_host.M, args_host.N, args_host.K, avg_sec);
       break;
     }
     case Mode::Run:
@@ -215,8 +217,8 @@ int main(int argc, char **argv) {
     cuda_check(cudaGetLastError());
   }
 
-  free_matrices(mh);
-  free_matrices(md);
+  free_matrices(args_host);
+  free_matrices(args_device);
   cublasDestroy(handle);
 
   return 0;
